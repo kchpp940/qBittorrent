@@ -38,6 +38,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QModelIndexList>
+#include <QPersistentModelIndex>
 #include <QShortcut>
 #include <QWheelEvent>
 
@@ -217,14 +218,44 @@ void TorrentContentWidget::setFilterPattern(const QString &patternText, const Fi
 
 void TorrentContentWidget::checkAll()
 {
-    for (int i = 0; i < model()->rowCount(); ++i)
-        model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Checked, Qt::CheckStateRole);
+    setCheckStateForVisibleItems(Qt::Checked);
 }
 
 void TorrentContentWidget::checkNone()
 {
-    for (int i = 0; i < model()->rowCount(); ++i)
-        model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Unchecked, Qt::CheckStateRole);
+    setCheckStateForVisibleItems(Qt::Unchecked);
+}
+
+void TorrentContentWidget::setCheckStateForVisibleItems(const Qt::CheckState state)
+{
+    QList<QPersistentModelIndex> visibleFiles;
+    collectVisibleFiles({}, visibleFiles);
+
+    for (const QPersistentModelIndex &index : visibleFiles)
+    {
+        if (index.isValid())
+            model()->setData(index, state, Qt::CheckStateRole);
+    }
+}
+
+void TorrentContentWidget::collectVisibleFiles(const QModelIndex &parent, QList<QPersistentModelIndex> &indexes)
+{
+    const int rowCount = model()->rowCount(parent);
+    for (int i = 0; i < rowCount; ++i)
+    {
+        const QModelIndex index = model()->index(i, TorrentContentModelItem::COL_NAME, parent);
+        if (!index.isValid())
+            continue;
+
+        if (m_filterModel->itemType(index) == TorrentContentModelItem::FileType)
+        {
+            indexes.append(QPersistentModelIndex(index));
+        }
+        else
+        {
+            collectVisibleFiles(index, indexes);
+        }
+    }
 }
 
 void TorrentContentWidget::setContentDragAllowed(const bool allowed)

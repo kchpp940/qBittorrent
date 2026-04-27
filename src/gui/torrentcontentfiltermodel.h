@@ -54,6 +54,8 @@ private:
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
     bool hasFiltered(const QModelIndex &folder) const;
+    bool isDescendantOfMatchingFolder(const QModelIndex &index) const;
+    bool itemMatchesFilter(const QModelIndex &index) const;
 
     TorrentContentModel *m_model = nullptr;
     Utils::Compare::NaturalLessThan<Qt::CaseInsensitive> m_naturalLessThan;

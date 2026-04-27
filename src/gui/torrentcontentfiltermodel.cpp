@@ -72,13 +72,37 @@ QModelIndex TorrentContentFilterModel::parent(const QModelIndex &child) const
 
 bool TorrentContentFilterModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
-    if (m_model->itemType(m_model->index(sourceRow, 0, sourceParent)) == TorrentContentModelItem::FolderType)
-    {
-        // accept folders if they have at least one filtered item
-        return hasFiltered(m_model->index(sourceRow, 0, sourceParent));
-    }
+    const QModelIndex index = m_model->index(sourceRow, 0, sourceParent);
+    const bool isFolder = (m_model->itemType(index) == TorrentContentModelItem::FolderType);
 
-    return QSortFilterProxyModel::filterAcceptsRow(sourceRow, sourceParent);
+    if (itemMatchesFilter(index))
+        return true;
+
+    if (isDescendantOfMatchingFolder(index))
+        return true;
+
+    if (isFolder && hasFiltered(index))
+        return true;
+
+    return false;
+}
+
+bool TorrentContentFilterModel::itemMatchesFilter(const QModelIndex &index) const
+{
+    const QString name = index.data(TorrentContentModel::UnderlyingDataRole).toString();
+    return name.contains(filterRegularExpression());
+}
+
+bool TorrentContentFilterModel::isDescendantOfMatchingFolder(const QModelIndex &index) const
+{
+    QModelIndex parent = m_model->parent(index);
+    while (parent.isValid())
+    {
+        if (itemMatchesFilter(parent))
+            return true;
+        parent = m_model->parent(parent);
+    }
+    return false;
 }
 
 bool TorrentContentFilterModel::lessThan(const QModelIndex &left, const QModelIndex &right) const
@@ -112,26 +136,18 @@ bool TorrentContentFilterModel::lessThan(const QModelIndex &left, const QModelIn
 
 bool TorrentContentFilterModel::hasFiltered(const QModelIndex &folder) const
 {
-    // this should be called only with folders
-    // check if the folder name itself matches the filter string
-    QString name = folder.data().toString();
-    if (name.contains(filterRegularExpression()))
-        return true;
-
     for (int child = 0; child < m_model->rowCount(folder); ++child)
     {
-        QModelIndex childIndex = m_model->index(child, 0, folder);
+        const QModelIndex childIndex = m_model->index(child, 0, folder);
+
+        if (itemMatchesFilter(childIndex))
+            return true;
+
         if (m_model->hasChildren(childIndex))
         {
             if (hasFiltered(childIndex))
                 return true;
-
-            continue;
         }
-
-        name = childIndex.data().toString();
-        if (name.contains(filterRegularExpression()))
-            return true;
     }
 
     return false;
