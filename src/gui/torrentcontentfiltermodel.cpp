@@ -70,39 +70,87 @@ QModelIndex TorrentContentFilterModel::parent(const QModelIndex &child) const
     return mapFromSource(sourceParent);
 }
 
+namespace
+{
+    void collectVisibleIndexesRecursive(const QAbstractItemModel *model, const QModelIndex &parent, QModelIndexList &indexes)
+    {
+        const int rowCount = model->rowCount(parent);
+        for (int i = 0; i < rowCount; ++i)
+        {
+            const QModelIndex index = model->index(i, TorrentContentModelItem::COL_NAME, parent);
+            if (index.isValid())
+            {
+                indexes.append(index);
+                if (model->hasChildren(index))
+                    collectVisibleIndexesRecursive(model, index, indexes);
+            }
+        }
+    }
+}
+
+QModelIndexList TorrentContentFilterModel::getAllVisibleIndexes() const
+{
+    QModelIndexList indexes;
+    collectVisibleIndexesRecursive(this, {}, indexes);
+    return indexes;
+}
+
+namespace
+{
+    void collectVisibleFileIndexesRecursive(const TorrentContentFilterModel *filterModel, const QModelIndex &parent, QModelIndexList &indexes)
+    {
+        const int rowCount = filterModel->rowCount(parent);
+        for (int i = 0; i < rowCount; ++i)
+        {
+            const QModelIndex index = filterModel->index(i, TorrentContentModelItem::COL_NAME, parent);
+            if (!index.isValid())
+                continue;
+
+            if (filterModel->itemType(index) == TorrentContentModelItem::FileType)
+            {
+                indexes.append(index);
+            }
+            else
+            {
+                collectVisibleFileIndexesRecursive(filterModel, index, indexes);
+            }
+        }
+    }
+}
+
+QModelIndexList TorrentContentFilterModel::getAllVisibleFileIndexes() const
+{
+    QModelIndexList indexes;
+    collectVisibleFileIndexesRecursive(this, {}, indexes);
+    return indexes;
+}
+
+QModelIndexList TorrentContentFilterModel::getVisibleFileIndexesUnder(const QModelIndex &parent) const
+{
+    QModelIndexList indexes;
+
+    if (!parent.isValid())
+        return indexes;
+
+    if (itemType(parent) == TorrentContentModelItem::FileType)
+    {
+        indexes.append(parent);
+        return indexes;
+    }
+
+    collectVisibleFileIndexesRecursive(this, parent, indexes);
+    return indexes;
+}
+
 bool TorrentContentFilterModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
-    const QModelIndex index = m_model->index(sourceRow, 0, sourceParent);
-    const bool isFolder = (m_model->itemType(index) == TorrentContentModelItem::FolderType);
-
-    if (itemMatchesFilter(index))
-        return true;
-
-    if (isDescendantOfMatchingFolder(index))
-        return true;
-
-    if (isFolder && hasFiltered(index))
-        return true;
-
-    return false;
-}
-
-bool TorrentContentFilterModel::itemMatchesFilter(const QModelIndex &index) const
-{
-    const QString name = index.data(TorrentContentModel::UnderlyingDataRole).toString();
-    return name.contains(filterRegularExpression());
-}
-
-bool TorrentContentFilterModel::isDescendantOfMatchingFolder(const QModelIndex &index) const
-{
-    QModelIndex parent = m_model->parent(index);
-    while (parent.isValid())
+    if (m_model->itemType(m_model->index(sourceRow, 0, sourceParent)) == TorrentContentModelItem::FolderType)
     {
-        if (itemMatchesFilter(parent))
-            return true;
-        parent = m_model->parent(parent);
+        // accept folders if they have at least one filtered item
+        return hasFiltered(m_model->index(sourceRow, 0, sourceParent));
     }
-    return false;
+
+    return QSortFilterProxyModel::filterAcceptsRow(sourceRow, sourceParent);
 }
 
 bool TorrentContentFilterModel::lessThan(const QModelIndex &left, const QModelIndex &right) const
@@ -136,18 +184,26 @@ bool TorrentContentFilterModel::lessThan(const QModelIndex &left, const QModelIn
 
 bool TorrentContentFilterModel::hasFiltered(const QModelIndex &folder) const
 {
+    // this should be called only with folders
+    // check if the folder name itself matches the filter string
+    QString name = folder.data().toString();
+    if (name.contains(filterRegularExpression()))
+        return true;
+
     for (int child = 0; child < m_model->rowCount(folder); ++child)
     {
-        const QModelIndex childIndex = m_model->index(child, 0, folder);
-
-        if (itemMatchesFilter(childIndex))
-            return true;
-
+        QModelIndex childIndex = m_model->index(child, 0, folder);
         if (m_model->hasChildren(childIndex))
         {
             if (hasFiltered(childIndex))
                 return true;
+
+            continue;
         }
+
+        name = childIndex.data().toString();
+        if (name.contains(filterRegularExpression()))
+            return true;
     }
 
     return false;

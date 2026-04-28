@@ -101,6 +101,9 @@ public:
     void setContentDragAllowed(bool allowed);
     void setContentDragEnabled(bool enabled);
 
+    bool isApplyToVisibleOnly() const;
+    void setApplyToVisibleOnly(bool enabled);
+
 signals:
     void stateChanged();
 
@@ -124,8 +127,6 @@ private:
     // Expand single-item folders recursively.
     // This will trigger sorting and filtering so do it after all relevant data is loaded.
     void expandRecursively();
-    void setCheckStateForVisibleItems(Qt::CheckState state);
-    void collectVisibleFiles(const QModelIndex &parent, QList<QPersistentModelIndex> &indexes);
 
     TorrentContentModel *m_model;
     TorrentContentFilterModel *m_filterModel;
@@ -136,4 +137,5 @@ private:
 
     bool m_contentDragAllowed = false;
     bool m_contentDragEnabled = false;
+    bool m_applyToVisibleOnly = false;
 };

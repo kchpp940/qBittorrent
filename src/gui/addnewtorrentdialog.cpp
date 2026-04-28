@@ -44,6 +44,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QCheckBox>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSize>
@@ -295,6 +296,7 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
     : QDialog(parent)
     , m_ui {new Ui::AddNewTorrentDialog}
     , m_filterLine {new LineEdit(this)}
+    , m_applyToVisibleOnlyCheckBox {new QCheckBox(tr("Apply to visible only"), this)}
     , m_storeDialogSize {SETTINGS_KEY(u"DialogSize"_s)}
     , m_storeDefaultCategory {SETTINGS_KEY(u"DefaultCategory"_s)}
     , m_storeRememberLastSavePath {SETTINGS_KEY(u"RememberLastSavePath"_s)}
@@ -333,6 +335,14 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
     m_filterLine->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_filterLine, &QWidget::customContextMenuRequested, this, &AddNewTorrentDialog::showContentFilterContextMenu);
     m_ui->contentFilterLayout->insertWidget(3, m_filterLine);
+
+    m_applyToVisibleOnlyCheckBox->setToolTip(tr("When enabled, Select All, Select None and priority changes will only affect files that are currently visible after filtering"));
+    connect(m_applyToVisibleOnlyCheckBox, &QCheckBox::toggled, this, [this](const bool checked)
+    {
+        m_ui->contentTreeView->setApplyToVisibleOnly(checked);
+    });
+    m_ui->contentFilterLayout->insertWidget(4, m_applyToVisibleOnlyCheckBox);
+
     const auto *focusSearchHotkey = new QShortcut(QKeySequence::Find, this);
     connect(focusSearchHotkey, &QShortcut::activated, this, [this]()
     {

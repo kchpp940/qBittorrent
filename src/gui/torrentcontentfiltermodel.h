@@ -49,13 +49,15 @@ public:
     int getFileIndex(const QModelIndex &index) const;
     QModelIndex parent(const QModelIndex &child) const override;
 
+    QModelIndexList getAllVisibleIndexes() const;
+    QModelIndexList getAllVisibleFileIndexes() const;
+    QModelIndexList getVisibleFileIndexesUnder(const QModelIndex &parent) const;
+
 private:
     using QSortFilterProxyModel::setSourceModel;
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
     bool hasFiltered(const QModelIndex &folder) const;
-    bool isDescendantOfMatchingFolder(const QModelIndex &index) const;
-    bool itemMatchesFilter(const QModelIndex &index) const;
 
     TorrentContentModel *m_model = nullptr;
     Utils::Compare::NaturalLessThan<Qt::CaseInsensitive> m_naturalLessThan;
