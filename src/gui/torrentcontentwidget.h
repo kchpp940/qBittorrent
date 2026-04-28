@@ -101,9 +101,6 @@ public:
     void setContentDragAllowed(bool allowed);
     void setContentDragEnabled(bool enabled);
 
-    bool isApplyToVisibleOnly() const;
-    void setApplyToVisibleOnly(bool enabled);
-
 signals:
     void stateChanged();
 
@@ -137,5 +134,4 @@ private:
 
     bool m_contentDragAllowed = false;
     bool m_contentDragEnabled = false;
-    bool m_applyToVisibleOnly = false;
 };

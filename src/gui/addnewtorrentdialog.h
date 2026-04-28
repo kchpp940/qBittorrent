@@ -105,7 +105,6 @@ private:
     int m_downloadPathIndex = -1;
     bool m_useDownloadPath = false;
     LineEdit *m_filterLine = nullptr;
-    QCheckBox *m_applyToVisibleOnlyCheckBox = nullptr;
 
     std::shared_ptr<Context> m_currentContext;
 

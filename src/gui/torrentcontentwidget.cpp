@@ -38,7 +38,6 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QModelIndexList>
-#include <QSet>
 #include <QShortcut>
 #include <QWheelEvent>
 
@@ -218,36 +217,14 @@ void TorrentContentWidget::setFilterPattern(const QString &patternText, const Fi
 
 void TorrentContentWidget::checkAll()
 {
-    if (m_applyToVisibleOnly)
-    {
-        const QModelIndexList visibleFileIndexes = m_filterModel->getAllVisibleFileIndexes();
-        for (const QModelIndex &index : visibleFileIndexes)
-        {
-            model()->setData(index, Qt::Checked, Qt::CheckStateRole);
-        }
-    }
-    else
-    {
-        for (int i = 0; i < model()->rowCount(); ++i)
-            model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Checked, Qt::CheckStateRole);
-    }
+    for (int i = 0; i < model()->rowCount(); ++i)
+        model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Checked, Qt::CheckStateRole);
 }
 
 void TorrentContentWidget::checkNone()
 {
-    if (m_applyToVisibleOnly)
-    {
-        const QModelIndexList visibleFileIndexes = m_filterModel->getAllVisibleFileIndexes();
-        for (const QModelIndex &index : visibleFileIndexes)
-        {
-            model()->setData(index, Qt::Unchecked, Qt::CheckStateRole);
-        }
-    }
-    else
-    {
-        for (int i = 0; i < model()->rowCount(); ++i)
-            model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Unchecked, Qt::CheckStateRole);
-    }
+    for (int i = 0; i < model()->rowCount(); ++i)
+        model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Unchecked, Qt::CheckStateRole);
 }
 
 void TorrentContentWidget::setContentDragAllowed(const bool allowed)
@@ -258,16 +235,6 @@ void TorrentContentWidget::setContentDragAllowed(const bool allowed)
 void TorrentContentWidget::setContentDragEnabled(const bool enabled)
 {
     m_contentDragEnabled = enabled;
-}
-
-bool TorrentContentWidget::isApplyToVisibleOnly() const
-{
-    return m_applyToVisibleOnly;
-}
-
-void TorrentContentWidget::setApplyToVisibleOnly(const bool enabled)
-{
-    m_applyToVisibleOnly = enabled;
 }
 
 void TorrentContentWidget::mousePressEvent(QMouseEvent *event)
@@ -330,106 +297,42 @@ void TorrentContentWidget::renameSelectedFile()
 void TorrentContentWidget::applyPriorities(const BitTorrent::DownloadPriority priority)
 {
     const QList<QPersistentModelIndex> selectedRows = toPersistentIndexes(selectionModel()->selectedRows(Priority));
-
-    if (m_applyToVisibleOnly)
+    for (const QPersistentModelIndex &index : selectedRows)
     {
-        QSet<QModelIndex> processedIndexes;
-        for (const QPersistentModelIndex &index : selectedRows)
-        {
-            const QModelIndex nameIndex = index.siblingAtColumn(TorrentContentModelItem::COL_NAME);
-            const QModelIndexList fileIndexes = m_filterModel->getVisibleFileIndexesUnder(nameIndex);
-            for (const QModelIndex &fileIndex : fileIndexes)
-            {
-                if (processedIndexes.contains(fileIndex))
-                    continue;
-                processedIndexes.insert(fileIndex);
-
-                const QModelIndex priorityIndex = fileIndex.siblingAtColumn(Priority);
-                model()->setData(priorityIndex, static_cast<int>(priority));
-            }
-        }
-    }
-    else
-    {
-        for (const QPersistentModelIndex &index : selectedRows)
-        {
-            model()->setData(index, static_cast<int>(priority));
-        }
+        model()->setData(index, static_cast<int>(priority));
     }
 }
 
 void TorrentContentWidget::applyPrioritiesByOrder()
 {
+    // Equally distribute the selected items into groups and for each group assign
+    // a download priority that will apply to each item. The number of groups depends on how
+    // many "download priority" are available to be assigned
+
     const QList<QPersistentModelIndex> selectedRows = toPersistentIndexes(selectionModel()->selectedRows(Priority));
 
-    if (m_applyToVisibleOnly)
+    const qsizetype priorityGroups = 3;
+    const auto priorityGroupSize = std::max<qsizetype>((selectedRows.length() / priorityGroups), 1);
+
+    for (qsizetype i = 0; i < selectedRows.length(); ++i)
     {
-        QList<QPersistentModelIndex> visibleFileIndexes;
-        QSet<QModelIndex> processedIndexes;
-
-        for (const QPersistentModelIndex &index : selectedRows)
+        auto priority = BitTorrent::DownloadPriority::Ignored;
+        switch (i / priorityGroupSize)
         {
-            const QModelIndex nameIndex = index.siblingAtColumn(TorrentContentModelItem::COL_NAME);
-            const QModelIndexList fileIndexes = m_filterModel->getVisibleFileIndexesUnder(nameIndex);
-            for (const QModelIndex &fileIndex : fileIndexes)
-            {
-                if (processedIndexes.contains(fileIndex))
-                    continue;
-                processedIndexes.insert(fileIndex);
-                visibleFileIndexes.append(fileIndex);
-            }
+        case 0:
+            priority = BitTorrent::DownloadPriority::Maximum;
+            break;
+        case 1:
+            priority = BitTorrent::DownloadPriority::High;
+            break;
+        default:
+        case 2:
+            priority = BitTorrent::DownloadPriority::Normal;
+            break;
         }
 
-        const qsizetype priorityGroups = 3;
-        const auto priorityGroupSize = std::max<qsizetype>((visibleFileIndexes.length() / priorityGroups), 1);
-
-        for (qsizetype i = 0; i < visibleFileIndexes.length(); ++i)
-        {
-            auto priority = BitTorrent::DownloadPriority::Ignored;
-            switch (i / priorityGroupSize)
-            {
-            case 0:
-                priority = BitTorrent::DownloadPriority::Maximum;
-                break;
-            case 1:
-                priority = BitTorrent::DownloadPriority::High;
-                break;
-            default:
-            case 2:
-                priority = BitTorrent::DownloadPriority::Normal;
-                break;
-            }
-
-            const QPersistentModelIndex &fileIndex = visibleFileIndexes[i];
-            const QModelIndex priorityIndex = fileIndex.siblingAtColumn(Priority);
-            model()->setData(priorityIndex, static_cast<int>(priority));
-        }
-    }
-    else
-    {
-        const qsizetype priorityGroups = 3;
-        const auto priorityGroupSize = std::max<qsizetype>((selectedRows.length() / priorityGroups), 1);
-
-        for (qsizetype i = 0; i < selectedRows.length(); ++i)
-        {
-            auto priority = BitTorrent::DownloadPriority::Ignored;
-            switch (i / priorityGroupSize)
-            {
-            case 0:
-                priority = BitTorrent::DownloadPriority::Maximum;
-                break;
-            case 1:
-                priority = BitTorrent::DownloadPriority::High;
-                break;
-            default:
-            case 2:
-                priority = BitTorrent::DownloadPriority::Normal;
-                break;
-            }
-
-            const QPersistentModelIndex &index = selectedRows[i];
-            model()->setData(index, static_cast<int>(priority));
-        }
+        const QPersistentModelIndex &index = selectedRows[i];
+        model()->setData(index, static_cast<int>(priority));
     }
 }
 
