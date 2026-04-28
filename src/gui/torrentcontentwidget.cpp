@@ -217,12 +217,14 @@ void TorrentContentWidget::setFilterPattern(const QString &patternText, const Fi
 
 void TorrentContentWidget::checkAll()
 {
-    setCheckStateOnIndexes(visibleTopLevelIndexes(TorrentContentModelItem::COL_NAME), Qt::Checked);
+    for (int i = 0; i < model()->rowCount(); ++i)
+        model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Checked, Qt::CheckStateRole);
 }
 
 void TorrentContentWidget::checkNone()
 {
-    setCheckStateOnIndexes(visibleTopLevelIndexes(TorrentContentModelItem::COL_NAME), Qt::Unchecked);
+    for (int i = 0; i < model()->rowCount(); ++i)
+        model()->setData(model()->index(i, TorrentContentModelItem::COL_NAME), Qt::Unchecked, Qt::CheckStateRole);
 }
 
 void TorrentContentWidget::setContentDragAllowed(const bool allowed)
@@ -265,9 +267,10 @@ void TorrentContentWidget::keyPressEvent(QKeyEvent *event)
 
     const Qt::CheckState state = (static_cast<Qt::CheckState>(value.toInt()) == Qt::Checked)
                                  ? Qt::Unchecked : Qt::Checked;
-    const QList<QPersistentModelIndex> selection = selectedPersistentIndexes(TorrentContentModelItem::COL_NAME);
+    const QList<QPersistentModelIndex> selection = toPersistentIndexes(selectionModel()->selectedRows(TorrentContentModelItem::COL_NAME));
 
-    setCheckStateOnPersistentIndexes(selection, state);
+    for (const QPersistentModelIndex &index : selection)
+        model()->setData(index, state, Qt::CheckStateRole);
 }
 
 void TorrentContentWidget::renameSelectedFile()
@@ -293,7 +296,7 @@ void TorrentContentWidget::renameSelectedFile()
 
 void TorrentContentWidget::applyPriorities(const BitTorrent::DownloadPriority priority)
 {
-    const QList<QPersistentModelIndex> selectedRows = selectedPersistentIndexes(Priority);
+    const QList<QPersistentModelIndex> selectedRows = toPersistentIndexes(selectionModel()->selectedRows(Priority));
     for (const QPersistentModelIndex &index : selectedRows)
     {
         model()->setData(index, static_cast<int>(priority));
@@ -302,7 +305,11 @@ void TorrentContentWidget::applyPriorities(const BitTorrent::DownloadPriority pr
 
 void TorrentContentWidget::applyPrioritiesByOrder()
 {
-    const QList<QPersistentModelIndex> selectedRows = selectedPersistentIndexes(Priority);
+    // Equally distribute the selected items into groups and for each group assign
+    // a download priority that will apply to each item. The number of groups depends on how
+    // many "download priority" are available to be assigned
+
+    const QList<QPersistentModelIndex> selectedRows = toPersistentIndexes(selectionModel()->selectedRows(Priority));
 
     const qsizetype priorityGroups = 3;
     const auto priorityGroupSize = std::max<qsizetype>((selectedRows.length() / priorityGroups), 1);
@@ -558,26 +565,4 @@ void TorrentContentWidget::wheelEvent(QWheelEvent *event)
     }
 
     QTreeView::wheelEvent(event);  // event delegated to base class
-}
-
-QModelIndexList TorrentContentWidget::visibleTopLevelIndexes(const int column) const
-{
-    return m_filterModel->visibleTopLevelIndexes(column);
-}
-
-QList<QPersistentModelIndex> TorrentContentWidget::selectedPersistentIndexes(const int column) const
-{
-    return toPersistentIndexes(selectionModel()->selectedRows(column));
-}
-
-void TorrentContentWidget::setCheckStateOnIndexes(const QModelIndexList &indexes, const Qt::CheckState state)
-{
-    for (const QModelIndex &index : indexes)
-        model()->setData(index, state, Qt::CheckStateRole);
-}
-
-void TorrentContentWidget::setCheckStateOnPersistentIndexes(const QList<QPersistentModelIndex> &indexes, const Qt::CheckState state)
-{
-    for (const QPersistentModelIndex &index : indexes)
-        model()->setData(index, state, Qt::CheckStateRole);
 }

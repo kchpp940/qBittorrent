@@ -33,3 +33,11 @@ foreach(testFile ${testFiles})
 
     add_dependencies(check "${testFilename}")
 endforeach()
+
+if (GUI)
+    add_executable(testtorrentcontentmodel testtorrentcontentmodel.cpp)
+    target_link_libraries(testtorrentcontentmodel PRIVATE Qt::Test qbt_gui qbt_base)
+    add_test(NAME testtorrentcontentmodel COMMAND testtorrentcontentmodel)
+
+    add_dependencies(check testtorrentcontentmodel)
+endif()
