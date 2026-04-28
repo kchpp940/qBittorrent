@@ -24,6 +24,10 @@ set(testFiles
     testutilsversion.cpp
 )
 
+set(guiTestFiles
+    testtorrentcontentwidget.cpp
+)
+
 foreach(testFile ${testFiles})
     get_filename_component(testFilename "${testFile}" NAME_WLE)
 
@@ -35,9 +39,13 @@ foreach(testFile ${testFiles})
 endforeach()
 
 if (GUI)
-    add_executable(testtorrentcontentmodel testtorrentcontentmodel.cpp)
-    target_link_libraries(testtorrentcontentmodel PRIVATE Qt::Test qbt_gui qbt_base)
-    add_test(NAME testtorrentcontentmodel COMMAND testtorrentcontentmodel)
+    foreach(testFile ${guiTestFiles})
+        get_filename_component(testFilename "${testFile}" NAME_WLE)
 
-    add_dependencies(check testtorrentcontentmodel)
+        add_executable("${testFilename}" "${testFile}")
+        target_link_libraries("${testFilename}" PRIVATE Qt::Test qbt_base qbt_gui)
+        add_test(NAME "${testFilename}" COMMAND "${testFilename}")
+
+        add_dependencies(check "${testFilename}")
+    endforeach()
 endif()
