@@ -49,6 +49,10 @@ public:
     int getFileIndex(const QModelIndex &index) const;
     QModelIndex parent(const QModelIndex &child) const override;
 
+    using QSortFilterProxyModel::mapToSource;
+    QModelIndexList mapToSource(const QModelIndexList &proxyIndexes) const;
+    QModelIndexList visibleTopLevelIndexes(int column) const;
+
 private:
     using QSortFilterProxyModel::setSourceModel;
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;

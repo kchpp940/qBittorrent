@@ -121,9 +121,12 @@ private:
     void applyPrioritiesByOrder();
     Path getFullPath(const QModelIndex &index) const;
     void onItemDoubleClicked(const QModelIndex &index);
-    // Expand single-item folders recursively.
-    // This will trigger sorting and filtering so do it after all relevant data is loaded.
     void expandRecursively();
+
+    QModelIndexList visibleTopLevelIndexes(int column) const;
+    QList<QPersistentModelIndex> selectedPersistentIndexes(int column) const;
+    void setCheckStateOnIndexes(const QModelIndexList &indexes, Qt::CheckState state);
+    void setCheckStateOnPersistentIndexes(const QList<QPersistentModelIndex> &indexes, Qt::CheckState state);
 
     TorrentContentModel *m_model;
     TorrentContentFilterModel *m_filterModel;

@@ -136,3 +136,24 @@ bool TorrentContentFilterModel::hasFiltered(const QModelIndex &folder) const
 
     return false;
 }
+
+QModelIndexList TorrentContentFilterModel::mapToSource(const QModelIndexList &proxyIndexes) const
+{
+    QModelIndexList sourceIndexes;
+    sourceIndexes.reserve(proxyIndexes.size());
+    for (const QModelIndex &proxyIndex : proxyIndexes)
+        sourceIndexes.append(QSortFilterProxyModel::mapToSource(proxyIndex));
+
+    return sourceIndexes;
+}
+
+QModelIndexList TorrentContentFilterModel::visibleTopLevelIndexes(const int column) const
+{
+    QModelIndexList indexes;
+    const int topLevelCount = rowCount();
+    indexes.reserve(topLevelCount);
+    for (int i = 0; i < topLevelCount; ++i)
+        indexes.append(index(i, column));
+
+    return indexes;
+}
